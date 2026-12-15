@@ -1,0 +1,33 @@
+# Render Blueprint: in the Render dashboard choose New → Blueprint and pick this repo.
+services:
+  - type: web
+    name: bankai-store
+    runtime: node
+    plan: free            # free instances sleep after ~15 min idle and start from fresh data
+    region: singapore     # closest Render region to India
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # Secret asked for when creating the first admin account. Render prompts you
+      # for a value when you create the Blueprint. Pick something long and private.
+      - key: ADMIN_SETUP_KEY
+        sync: false
+
+    # ── To keep orders, stock changes and uploads permanently ──
+    # Free instances have no permanent disk, so everything resets to the sample
+    # store whenever the service sleeps or redeploys. On a paid plan, change
+    # `plan: free` to `plan: starter`, then uncomment these lines:
+    #
+    # disk:
+    #   name: store-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    #
+    # and add this to envVars above:
+    #   - key: DATA_DIR
+    #     value: /var/data

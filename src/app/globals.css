@@ -1,26 +1,97 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  --color-ink: #0b0b0c;
+  --color-panel: #151517;
+  --color-line: #29292d;
+  --color-bone: #f4f1ea;
+  --color-muted: #9b988f;
+  --color-acid: #d4ff3a;
+  --color-ember: #ff4d2e;
+  --color-tile: #e8e5de;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-slide-down: slide-down 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 0.3s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
+  @keyframes slide-down {
+    from { transform: translateY(-16px); opacity: 0; }
+  }
+  @keyframes pop {
+    from { transform: scale(0.92); opacity: 0; }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@theme inline {
+  --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-ink);
+    color: var(--color-bone);
+    -webkit-tap-highlight-color: transparent;
+    scrollbar-color: var(--color-line) var(--color-ink);
+  }
+  ::selection {
+    background: var(--color-acid);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-acid);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-acid px-6 py-3.5 text-sm font-bold uppercase tracking-wider text-ink transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-bone/40 px-6 py-3.5 text-sm font-bold uppercase tracking-wider text-bone transition hover:border-bone hover:bg-bone hover:text-ink active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-panel px-4 py-3 text-sm text-bone outline-none transition placeholder:text-muted focus:border-bone aria-invalid:border-ember;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.25em] text-acid;
+  }
+  .section-title {
+    @apply font-display text-4xl uppercase leading-none md:text-6xl;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Admin panel: light theme, so undo the storefront's dark page chrome. */
+@layer base {
+  html:has(.admin-root) {
+    background: #fafafa;
+    color: #171717;
+    scrollbar-color: auto;
+  }
+  .admin-root :focus-visible {
+    outline-color: #171717;
+  }
+  .admin-root ::selection {
+    background: #171717;
+    color: #fff;
+  }
 }

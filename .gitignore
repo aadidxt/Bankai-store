@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# store data (database + uploaded images) — back this up, never commit it
+/data/
