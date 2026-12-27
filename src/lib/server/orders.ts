@@ -19,6 +19,7 @@ export type Order = {
   name: string; email: string; phone: string; address1: string; address2: string; city: string; state: string; pincode: string;
   subtotal: number; discount: number; shipping: number; codFee: number; total: number; couponCode: string | null;
   courier: string; trackingNumber: string; trackingUrl: string; createdAt: string; updatedAt: string;
+  razorpayOrderId: string | null; razorpayPaymentId: string | null;
   itemCount: number;
 };
 
@@ -31,7 +32,9 @@ const toOrder = (r: Row): Order => ({
   city: String(r.city), state: String(r.state), pincode: String(r.pincode),
   subtotal: Number(r.subtotal), discount: Number(r.discount), shipping: Number(r.shipping), codFee: Number(r.cod_fee), total: Number(r.total),
   couponCode: r.coupon_code ? String(r.coupon_code) : null, courier: String(r.courier), trackingNumber: String(r.tracking_number),
-  trackingUrl: String(r.tracking_url), createdAt: String(r.created_at), updatedAt: String(r.updated_at), itemCount: Number(r.item_count ?? 0),
+  trackingUrl: String(r.tracking_url), createdAt: String(r.created_at), updatedAt: String(r.updated_at),
+  razorpayOrderId: r.razorpay_order_id ? String(r.razorpay_order_id) : null, razorpayPaymentId: r.razorpay_payment_id ? String(r.razorpay_payment_id) : null,
+  itemCount: Number(r.item_count ?? 0),
 });
 
 const ITEM_COUNT = "(SELECT COALESCE(SUM(qty),0) FROM order_items i WHERE i.order_id = o.id) AS item_count";
@@ -83,8 +86,43 @@ export function placeOrder(input: { lines: CartLine[]; couponCode: string | null
     }
     if (totals.coupon) run("UPDATE coupons SET used = used + 1 WHERE code = ?", totals.coupon.code);
     addEvent(orderId, "system", `Order placed · ${input.payment === "cod" ? "Cash on delivery" : input.payment.toUpperCase()}`, "storefront");
-    return { number, total: totals.total, items: totals.itemCount, email: a.email.trim().toLowerCase(), payment: input.payment };
+    return { id: orderId, number, total: totals.total, items: totals.itemCount, email: a.email.trim().toLowerCase(), payment: input.payment };
   });
+}
+
+// ── Online payments (Razorpay) ───────────────────────────────
+
+export function attachRazorpayOrder(orderId: number, razorpayOrderId: string) {
+  run("UPDATE orders SET razorpay_order_id = ? WHERE id = ?", razorpayOrderId, orderId);
+  addEvent(orderId, "payment", `Razorpay checkout started (${razorpayOrderId})`, "storefront");
+}
+
+/**
+ * Marks the order linked to a Razorpay order as paid. Safe to call twice
+ * (Checkout and the webhook both report the same payment).
+ */
+export function markRazorpayPaid(razorpayOrderId: string, paymentId: string, source: "checkout" | "webhook") {
+  return tx(() => {
+    const o = get<{ id: number; number: string; status: string; payment_status: string }>(
+      "SELECT id, number, status, payment_status FROM orders WHERE razorpay_order_id = ?",
+      razorpayOrderId,
+    );
+    if (!o) return null;
+    if (o.payment_status !== "paid") {
+      run("UPDATE orders SET payment_status = 'paid', razorpay_payment_id = ? WHERE id = ?", paymentId, o.id);
+      touch(o.id);
+      addEvent(o.id, "payment", `Payment: ${PAYMENT_LABEL[o.payment_status as PaymentStatus] ?? o.payment_status} → Paid · Razorpay ${paymentId}`, source === "webhook" ? "Razorpay webhook" : "storefront");
+      if (o.status === "cancelled" || o.status === "returned")
+        addEvent(o.id, "note", "Payment arrived after this order was cancelled. Refund it from the Razorpay dashboard, or create a new order.", "system");
+    }
+    return { id: Number(o.id), number: String(o.number) };
+  });
+}
+
+export function recordRazorpayFailure(razorpayOrderId: string, paymentId: string, reason: string) {
+  const o = get<{ id: number; payment_status: string }>("SELECT id, payment_status FROM orders WHERE razorpay_order_id = ?", razorpayOrderId);
+  if (!o || o.payment_status === "paid") return;
+  addEvent(Number(o.id), "payment", `Payment attempt failed · Razorpay ${paymentId}${reason ? ` · ${reason.slice(0, 200)}` : ""}`, "Razorpay webhook");
 }
 
 // ── Queries (admin) ──────────────────────────────────────────

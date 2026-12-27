@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { placeOrderAction, quoteAction } from "@/app/(shop)/actions";
+import { confirmPaymentAction, placeOrderAction, quoteAction, type PlaceOrderResult } from "@/app/(shop)/actions";
 import { computeTotals, formatINR, type Totals } from "@/lib/pricing";
 import { INDIAN_STATES, validateAddress, type Address } from "@/lib/india";
 import type { PaymentMethod } from "@/lib/types";
@@ -11,6 +11,66 @@ import { cart, useStore } from "@/lib/store";
 import { ProductThumb } from "./product-media";
 import { FreeShippingBar } from "./cart-drawer";
 import { useShop } from "./store-provider";
+
+// ── Razorpay Checkout ────────────────────────────────────────
+
+type RazorpayResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type RazorpayInstance = { open(): void };
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => RazorpayInstance;
+  }
+}
+
+let razorpayScript: Promise<void> | null = null;
+function loadRazorpay() {
+  if (window.Razorpay) return Promise.resolve();
+  razorpayScript ??= new Promise<void>((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => {
+      razorpayScript = null;
+      s.remove();
+      reject(new Error("Razorpay script failed to load"));
+    };
+    document.body.appendChild(s);
+  });
+  return razorpayScript;
+}
+
+type Placed = Extract<PlaceOrderResult, { ok: true }>;
+type PayOutcome = "paid" | "dismissed" | "unverified";
+
+function payWithRazorpay({ order, razorpay: rzp }: Placed, method: PaymentMethod): Promise<PayOutcome> {
+  return new Promise((resolve) => {
+    if (!rzp || !window.Razorpay) return resolve("dismissed");
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--color-acid").trim();
+    const checkout = new window.Razorpay({
+      key: rzp.keyId,
+      order_id: rzp.orderId,
+      amount: rzp.amount,
+      currency: rzp.currency,
+      name: rzp.storeName,
+      description: `Order ${order.number}`,
+      prefill: { ...rzp.prefill, ...(method === "upi" ? { method: "upi" } : {}) },
+      notes: { store_order: order.number },
+      theme: accent ? { color: accent } : undefined,
+      handler: async (r: RazorpayResponse) => {
+        try {
+          const v = await confirmPaymentAction({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature });
+          resolve(v.ok ? "paid" : "unverified");
+        } catch {
+          // Razorpay only calls this after a successful payment; the webhook will still mark it paid.
+          resolve("paid");
+        }
+      },
+      modal: { ondismiss: () => resolve("dismissed"), confirm_close: true },
+    });
+    checkout.open();
+  });
+}
 
 function Field({ label, name, error, className = "", ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; name: keyof Address; error?: string }) {
   return (
@@ -45,6 +105,9 @@ export function CheckoutForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof Address, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [awaitingPayment, setAwaitingPayment] = useState(false);
+  // An order whose online payment wasn't finished: paying again reuses it instead of creating another.
+  const [unpaid, setUnpaid] = useState<{ key: string; placed: Placed } | null>(null);
 
   // Instant local estimate; the server quote (with coupon) replaces it a moment later.
   const local = computeTotals({ lines, products, commerce, payment });
@@ -86,20 +149,51 @@ export function CheckoutForm() {
       return;
     }
     setSubmitting(true);
+    const attemptKey = JSON.stringify([lines, totals.coupon?.code ?? null, payment, data]);
     try {
-      const res = await placeOrderAction({ lines, coupon: totals.coupon?.code ?? null, payment, address: data });
-      if (!res.ok) {
-        setErrors(res.fields ?? {});
-        setFormError(res.error);
-        return;
+      let placed: Placed;
+      if (unpaid?.key === attemptKey) {
+        placed = unpaid.placed;
+      } else {
+        const res = await placeOrderAction({ lines, coupon: totals.coupon?.code ?? null, payment, address: data });
+        if (!res.ok) {
+          setErrors(res.fields ?? {});
+          setFormError(res.error);
+          return;
+        }
+        placed = res;
       }
-      sessionStorage.setItem("last-order", JSON.stringify(res.order));
+
+      if (placed.razorpay) {
+        setUnpaid({ key: attemptKey, placed });
+        try {
+          await loadRazorpay();
+        } catch {
+          setFormError(`Couldn't load the payment window. Check your connection and tap Pay again. Your order ${placed.order.number} is saved.`);
+          return;
+        }
+        setAwaitingPayment(true);
+        const outcome = await payWithRazorpay(placed, payment);
+        setAwaitingPayment(false);
+        if (outcome === "dismissed") {
+          setFormError(`Payment not completed. Your order ${placed.order.number} is saved: tap Pay to try again.`);
+          return;
+        }
+        if (outcome === "unverified") {
+          setFormError(`We couldn't confirm your payment for order ${placed.order.number}. If money was deducted, contact us and quote this order number.`);
+          return;
+        }
+        setUnpaid(null);
+      }
+
+      sessionStorage.setItem("last-order", JSON.stringify(placed.order));
       cart.clear();
       router.push("/order-confirmed");
     } catch {
       setFormError("Network error. Check your connection and try again.");
     } finally {
       setSubmitting(false);
+      setAwaitingPayment(false);
     }
   }
 
@@ -179,7 +273,7 @@ export function CheckoutForm() {
             <button type="button" onClick={() => setCoupon(couponInput.trim() || null)} className="btn-secondary px-5 py-2.5">Apply</button>
           </div>
           {coupon && !quoting && (
-            <p className={`mt-2 text-xs ${totals.couponError ? "text-ember" : "text-acid"}`} aria-live="polite">
+            <p className={`mt-2 text-xs ${totals.couponError ? "text-ember" : "text-bone"}`} aria-live="polite">
               {totals.couponError ?? `${totals.coupon?.code} applied — ${totals.coupon?.label}`}
               <button type="button" onClick={() => { setCoupon(null); setCouponInput(""); }} className="ml-2 text-muted underline">Remove</button>
             </p>
@@ -197,7 +291,7 @@ export function CheckoutForm() {
           {formError && <p className="mt-4 rounded-lg bg-ember/15 p-3 text-sm text-ember" role="alert">{formError}</p>}
 
           <button className="btn-primary mt-5 w-full" disabled={submitting || quoting || !methods.length}>
-            {submitting ? "Placing order…" : payment === "cod" ? `Place order · ${formatINR(totals.total)}` : `Pay ${formatINR(totals.total)}`}
+            {awaitingPayment ? "Waiting for payment…" : submitting ? "Placing order…" : payment === "cod" ? `Place order · ${formatINR(totals.total)}` : `Pay ${formatINR(totals.total)}`}
           </button>
           <p className="mt-3 text-center text-xs text-muted">🔒 Secure checkout · Easy {commerce.exchangeDays}-day exchange</p>
         </div>

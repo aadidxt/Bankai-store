@@ -17,6 +17,13 @@ services:
       # for a value when you create the Blueprint. Pick something long and private.
       - key: ADMIN_SETUP_KEY
         sync: false
+      # Razorpay (UPI and card payments). Leave empty to take COD only; see README.
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
 
     # ── To keep orders, stock changes and uploads permanently ──
     # Free instances have no permanent disk, so everything resets to the sample

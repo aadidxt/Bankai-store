@@ -90,6 +90,8 @@ async function OrderPageContent({ params }: PageProps<"/admin/orders/[id]">) {
                 <dd className="tabular-nums">{formatINR(o.total)}</dd>
               </div>
               <Row label="Payment method" value={METHOD[o.paymentMethod]} />
+              {o.razorpayPaymentId && <Row label="Razorpay payment" value={o.razorpayPaymentId} />}
+              {!o.razorpayPaymentId && o.razorpayOrderId && <Row label="Razorpay order" value={o.razorpayOrderId} />}
             </dl>
           </Card>
 
