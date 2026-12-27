@@ -64,6 +64,9 @@ The folder is created and filled with sample products on first start. Set `DATA_
 | `NEXT_PUBLIC_SITE_URL` | Your domain, e.g. `https://bankai.in`. It is used in the sitemap and in links shared on social media |
 | `ADMIN_SETUP_KEY` | A secret the first-run setup form asks for, so only you can create the owner account |
 | `DATA_DIR` | Optional. Where the database and uploads are stored (default `./data`) |
+| `RAZORPAY_KEY_ID` | Razorpay API key ID (`rzp_test_…` for testing, `rzp_live_…` to take real payments). Without it, UPI and card orders are saved as *Awaiting payment* |
+| `RAZORPAY_KEY_SECRET` | The secret for that key. Keep it private; it never reaches the browser |
+| `RAZORPAY_WEBHOOK_SECRET` | The secret you type when adding the webhook below. It marks orders *Paid* even when a customer closes the page before returning to the store |
 
 ## Deploying on Render
 
@@ -94,10 +97,12 @@ Serverless hosts with no disk (for example plain Vercel) won't keep orders or up
 
 ## Before you go live
 
-1. **Online payments.** No payment gateway is connected yet.
-   - UPI and card orders are saved as *Awaiting payment*, and you collect the money yourself.
-   - Until a gateway is added, consider switching UPI and cards off in *Settings → Shipping & payments* and taking COD only.
-   - To add Razorpay: create the Razorpay order in `placeOrderAction` (`src/app/(shop)/actions.ts`), open Razorpay Checkout in `src/components/checkout-form.tsx`, and mark the order *Paid* from a Razorpay webhook.
+1. **Online payments (Razorpay).** UPI and card payments go through Razorpay Checkout once the keys are set.
+   - In the Razorpay dashboard, go to *Account & Settings → API Keys*, generate a key, and set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+   - Under *Account & Settings → Webhooks*, add `https://<your-domain>/api/razorpay/webhook` with the events `payment.captured`, `order.paid` and `payment.failed`. Pick a secret and set it as `RAZORPAY_WEBHOOK_SECRET`.
+   - Keep *Payment capture* on automatic (the default), so payments settle without manual capture.
+   - Test with `rzp_test_` keys first, then switch to live keys once Razorpay activates your account. *Settings → Shipping & payments* shows which mode is on.
+   - Stock is reserved when the order is created. An order whose payment was never finished stays *Awaiting payment* (the *Unpaid* filter in Orders). Cancel it with restock to release the stock.
 2. **Shipping.** You can paste courier tracking numbers into each order today. To automate it, connect Shiprocket for pincode checks (`buy-box.tsx`) and label creation.
 3. **Emails and SMS.** Order confirmation messages are not sent yet. Add a provider such as Resend or MSG91 in `placeOrderAction` and `updateOrderStatus` (`src/lib/server/orders.ts`).
 4. **Content.** Replace the sample products, photos, contact details and policy text with your own, from the admin. Have your policies reviewed.

@@ -139,6 +139,7 @@ function open(): Db {
   // Seed once, inside a write lock so parallel build workers don't double-seed.
   d.exec("BEGIN IMMEDIATE");
   try {
+    migrate(d);
     const empty = (d.prepare("SELECT COUNT(*) AS n FROM categories").get() as { n: number }).n === 0;
     if (empty) seed(d);
     d.exec("COMMIT");
@@ -147,6 +148,14 @@ function open(): Db {
     throw e;
   }
   return d;
+}
+
+/** Columns added after the first release. Each step must be safe to run on any existing database. */
+function migrate(d: Db) {
+  const cols = new Set((d.prepare("PRAGMA table_info(orders)").all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has("razorpay_order_id")) d.exec("ALTER TABLE orders ADD COLUMN razorpay_order_id TEXT");
+  if (!cols.has("razorpay_payment_id")) d.exec("ALTER TABLE orders ADD COLUMN razorpay_payment_id TEXT");
+  d.exec("CREATE INDEX IF NOT EXISTS orders_razorpay_order ON orders (razorpay_order_id)");
 }
 
 // ── Query helpers (rows come back as plain objects) ──────────

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { requireAdmin, listUsers } from "@/lib/server/auth";
 import { getSettings } from "@/lib/server/content";
+import { razorpayEnabled, razorpayTestMode, webhookConfigured } from "@/lib/server/razorpay";
 import { Card, Field, PageHeader, Tabs, btn, btnDanger, btnSm, fmtDate, inputCls, SectionSkeleton } from "../../_ui/ui";
 import { ActionForm, ConfirmSubmit, Submit } from "../../_ui/client";
 import { ImageField } from "../../_ui/media";
@@ -49,6 +50,7 @@ async function SettingsPageContent({ searchParams }: Pick<PageProps<"/admin/sett
   const sp = await searchParams;
   const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "store";
   const s = getSettings();
+  const online = razorpayEnabled();
 
   return (
     <>
@@ -116,10 +118,15 @@ async function SettingsPageContent({ searchParams }: Pick<PageProps<"/admin/sett
             </div>
           </Card>
           <Card title="Payment methods" description="Choose what customers can pick at checkout.">
+            <p className={`mb-4 rounded-lg px-3 py-2 text-sm ${online ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
+              {online
+                ? `Razorpay is connected${razorpayTestMode() ? " in test mode: no real money is charged" : ""}.${webhookConfigured() ? "" : " Add RAZORPAY_WEBHOOK_SECRET too, so payments are still recorded when a customer closes the page early."}`
+                : "Razorpay isn't connected. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET on your server to take UPI and card payments online."}
+            </p>
             <div className="space-y-3">
               <Check name="pay_cod" label="Cash on delivery" checked={s.commerce.payments.cod} hint="Most popular in India. Orders are marked 'Cash on delivery' until you mark them paid." />
-              <Check name="pay_upi" label="UPI" checked={s.commerce.payments.upi} hint="No payment gateway is connected yet: orders are saved as 'Awaiting payment' and you collect payment yourself." />
-              <Check name="pay_card" label="Cards / netbanking" checked={s.commerce.payments.card} hint="Same as UPI: switch off until a payment gateway such as Razorpay is connected." />
+              <Check name="pay_upi" label="UPI" checked={s.commerce.payments.upi} hint={online ? "Paid through Razorpay. Orders are marked Paid automatically." : "Razorpay isn't connected: orders are saved as 'Awaiting payment' and you collect payment yourself."} />
+              <Check name="pay_card" label="Cards / netbanking" checked={s.commerce.payments.card} hint={online ? "Paid through Razorpay. Orders are marked Paid automatically." : "Same as UPI: switch off until Razorpay is connected."} />
             </div>
             <div className="mt-5 grid gap-4 border-t border-neutral-100 pt-5 sm:grid-cols-2">
               <Field label="COD fee (₹)"><input name="codFee" type="number" min={0} defaultValue={s.commerce.codFee} className={inputCls} /></Field>
