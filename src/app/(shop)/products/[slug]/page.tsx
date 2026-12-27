@@ -3,10 +3,14 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getStorefront } from "@/lib/data";
+import { getProductReviews, getStorefront } from "@/lib/data";
 import { dropOf, findProduct, isSoldOut, relatedProducts } from "@/lib/catalog";
 import { formatINR } from "@/lib/pricing";
-import { ProductMedia } from "@/components/product-media";
+import { Gallery } from "@/components/gallery";
+import { RecentlyViewed } from "@/components/recently-viewed";
+import { Reviews } from "@/components/reviews";
+import { ShareButton } from "@/components/share-button";
+import { Stars } from "@/components/stars";
 import { ProductGrid } from "@/components/product-card";
 import { BuyBox } from "@/components/buy-box";
 import { CashIcon, SwapIcon, TruckIcon } from "@/components/icons";
@@ -25,7 +29,7 @@ export async function generateMetadata({ params }: PageProps<"/products/[slug]">
     title: p.name,
     description: `${p.description} ${formatINR(p.price)}.`,
     alternates: { canonical: `/products/${p.slug}` },
-    openGraph: { title: `${p.name} · ${sf.settings.store.name}`, description: p.description, images: p.images.slice(0, 1) },
+    openGraph: { title: `${p.name} · ${sf.settings.store.name}`, description: p.description, ...(p.images.length && { images: p.images.slice(0, 1) }) },
   };
 }
 
@@ -52,9 +56,7 @@ async function ProductPageContent({ params }: Pick<PageProps<"/products/[slug]">
   const category = sf.categories.find((c) => c.slug === product.category);
   const related = relatedProducts(sf, product);
   const sizeTable = product.kind === "bottoms" ? settings.sizeGuide.bottoms : settings.sizeGuide.tops;
-  const gallery = product.images.length
-    ? product.images.map((_, i) => ({ key: `img-${i}`, index: i, view: "front" as const }))
-    : (["front", "back", "detail"] as const).map((v) => ({ key: v, index: undefined, view: v }));
+  const { reviews, summary } = await getProductReviews(slug);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -65,6 +67,7 @@ async function ProductPageContent({ params }: Pick<PageProps<"/products/[slug]">
     brand: { "@type": "Brand", name: brand },
     color: product.color.name,
     image: product.images.map((i) => new URL(i, SITE_URL).toString()),
+    ...(summary && { aggregateRating: { "@type": "AggregateRating", ratingValue: summary.average, reviewCount: summary.count } }),
     offers: {
       "@type": "Offer",
       price: product.price,
@@ -74,9 +77,20 @@ async function ProductPageContent({ params }: Pick<PageProps<"/products/[slug]">
     },
   };
 
+  const crumbs = [
+    { name: "Home", path: "/" },
+    ...(category ? [{ name: category.name, path: `/collections/${category.slug}` }] : []),
+    { name: product.name, path: `/products/${product.slug}` },
+  ];
+  const breadcrumbLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: `${SITE_URL}${c.path}` })),
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-6">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([jsonLd, breadcrumbLd]).replace(/</g, "\\u003c") }} />
 
       <nav aria-label="Breadcrumb" className="py-5 text-xs text-muted">
         <Link href="/" className="hover:text-bone">Home</Link> <span className="mx-1.5">/</span>
@@ -89,13 +103,7 @@ async function ProductPageContent({ params }: Pick<PageProps<"/products/[slug]">
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
-        <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0">
-          {gallery.map((g, i) => (
-            <div key={g.key} className={`relative aspect-[4/5] w-[88%] shrink-0 snap-center overflow-hidden rounded-lg bg-tile md:w-auto ${i === 0 ? "md:col-span-2" : ""}`}>
-              <ProductMedia product={product} brand={brand} view={g.view} index={g.index} eager={i === 0} sizes={i === 0 ? "(min-width: 1024px) 55vw, 90vw" : "(min-width: 1024px) 28vw, 90vw"} />
-            </div>
-          ))}
-        </div>
+        <Gallery product={product} brand={brand} />
 
         <div className="lg:sticky lg:top-24 lg:self-start">
           {drop && (
@@ -103,7 +111,13 @@ async function ProductPageContent({ params }: Pick<PageProps<"/products/[slug]">
               {drop.number ? `Drop ${drop.number} · ` : ""}{drop.name}
             </Link>
           )}
-          <h1 className="mt-2 font-display text-5xl uppercase leading-[0.95] md:text-6xl">{product.name}</h1>
+          <h1 className="mt-2 text-balance font-display text-5xl uppercase leading-[0.95] md:text-6xl">{product.name}</h1>
+          <div className="mt-3 flex items-center justify-between gap-4">
+            {summary ? (
+              <a href="#reviews" className="flex items-center gap-2 text-xs text-muted hover:text-bone"><Stars value={summary.average} /> {summary.average.toFixed(1)} ({summary.count})</a>
+            ) : <span />}
+            <ShareButton title={product.name} />
+          </div>
           <div className="mt-6">
             <BuyBox product={product} commerce={commerce} coupons={sf.publicCoupons} sizeTable={sizeTable} />
           </div>
@@ -135,6 +149,8 @@ async function ProductPageContent({ params }: Pick<PageProps<"/products/[slug]">
         </div>
       </div>
 
+      <Reviews slug={product.slug} reviews={reviews} summary={summary} brand={brand} />
+
       {related.length > 0 && (
         <section className="pt-24">
           <p className="eyebrow">Complete the fit</p>
@@ -142,6 +158,7 @@ async function ProductPageContent({ params }: Pick<PageProps<"/products/[slug]">
           <ProductGrid products={related} brand={brand} drops={sf.drops} />
         </section>
       )}
+      <RecentlyViewed slug={product.slug} />
     </div>
   );
 }

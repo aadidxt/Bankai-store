@@ -15,6 +15,30 @@
   --animate-slide-down: slide-down 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-pop: pop 0.3s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
 
+  --animate-drift: marquee 70s linear infinite;
+  --animate-cut-a: cut-a 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both;
+  --animate-cut-b: cut-b 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both;
+  --animate-slash: slash 0.7s cubic-bezier(0.7, 0, 0.2, 1) 0.1s both;
+
+  --animate-sheet: sheet 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes sheet {
+    from { transform: translateY(40px); opacity: 0; }
+  }
+  /* The hero disc is sliced in two: each half slides apart along the cut. */
+  @keyframes cut-a {
+    from { transform: translate(0, 0); }
+    to { transform: translate(-13px, -9px); }
+  }
+  @keyframes cut-b {
+    from { transform: translate(0, 0); }
+    to { transform: translate(13px, 9px); }
+  }
+  @keyframes slash {
+    0% { stroke-dashoffset: 1; opacity: 1; }
+    70% { stroke-dashoffset: 0; opacity: 1; }
+    100% { stroke-dashoffset: 0; opacity: 0; }
+  }
   @keyframes marquee {
     to { transform: translateX(-50%); }
   }
@@ -69,6 +93,42 @@
   }
   .section-title {
     @apply font-display text-4xl uppercase leading-none md:text-6xl;
+  }
+}
+
+@layer utilities {
+  /* Studio light behind product shots (kept as an image so bg-tile still sets the colour). */
+  .studio {
+    background-image:
+      radial-gradient(75% 55% at 50% 32%, rgb(255 255 255 / 0.6), transparent 72%),
+      linear-gradient(to bottom, transparent 62%, rgb(0 0 0 / 0.09));
+  }
+  .no-bar {
+    scrollbar-width: none;
+  }
+  /* Parallelogram edges: the "cut" that runs through the brand. */
+  .cut-edges {
+    clip-path: polygon(0 clamp(1.5rem, 5vw, 5rem), 100% 0, 100% calc(100% - clamp(1.5rem, 5vw, 5rem)), 0 100%);
+  }
+  .outline-text {
+    color: transparent;
+    -webkit-text-stroke: 1px var(--color-line);
+  }
+}
+
+/* Sections rise into place as they scroll in. They are never hidden, only offset,
+   so previews and captures always show content. Pure CSS: browsers without
+   scroll-driven animations simply show the content. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+    @keyframes reveal {
+      from { transform: translateY(64px); }
+    }
   }
 }
 

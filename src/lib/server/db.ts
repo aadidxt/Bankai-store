@@ -117,6 +117,24 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT ${NOW}, last_login_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+  name TEXT NOT NULL, rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', size TEXT NOT NULL DEFAULT '', fit TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending', reply TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT ${NOW},
+  UNIQUE (order_id, product_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_id, status);
+
+CREATE TABLE IF NOT EXISTS stock_alerts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, variant_id INTEGER NOT NULL REFERENCES variants(id) ON DELETE CASCADE,
+  email TEXT NOT NULL COLLATE NOCASE, notified_at TEXT,
+  created_at TEXT NOT NULL DEFAULT ${NOW},
+  UNIQUE (variant_id, email)
+);
+
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   expires_at TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT ${NOW}

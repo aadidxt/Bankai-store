@@ -6,10 +6,10 @@ import type { CartLine } from "./types";
 // A tiny dependency-free store (cart + wishlist + drawer state),
 // persisted to localStorage and synced across browser tabs.
 
-type State = { lines: CartLine[]; wishlist: string[]; cartOpen: boolean; ready: boolean };
+type State = { lines: CartLine[]; wishlist: string[]; recent: string[]; cartOpen: boolean; ready: boolean };
 
 const KEY = "store:v1";
-const EMPTY: State = { lines: [], wishlist: [], cartOpen: false, ready: false };
+const EMPTY: State = { lines: [], wishlist: [], recent: [], cartOpen: false, ready: false };
 
 let state: State = EMPTY;
 let loaded = false;
@@ -23,21 +23,22 @@ function set(next: Partial<State>, persist = true) {
   state = { ...state, ...next };
   if (persist) {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ lines: state.lines, wishlist: state.wishlist }));
+      localStorage.setItem(KEY, JSON.stringify({ lines: state.lines, wishlist: state.wishlist, recent: state.recent }));
     } catch {}
   }
   emit();
 }
 
-function read(): Pick<State, "lines" | "wishlist"> {
+function read(): Pick<State, "lines" | "wishlist" | "recent"> {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}");
     return {
       lines: Array.isArray(raw.lines) ? raw.lines : [],
       wishlist: Array.isArray(raw.wishlist) ? raw.wishlist : [],
+      recent: Array.isArray(raw.recent) ? raw.recent : [],
     };
   } catch {
-    return { lines: [], wishlist: [] };
+    return { lines: [], wishlist: [], recent: [] };
   }
 }
 
@@ -93,6 +94,13 @@ export const cart = {
 export const wishlist = {
   toggle(slug: string) {
     set({ wishlist: state.wishlist.includes(slug) ? state.wishlist.filter((s) => s !== slug) : [...state.wishlist, slug] });
+  },
+};
+
+/** Products seen on this device, newest first. */
+export const recent = {
+  add(slug: string) {
+    if (state.recent[0] !== slug) set({ recent: [slug, ...state.recent.filter((s) => s !== slug)].slice(0, 9) });
   },
 };
 

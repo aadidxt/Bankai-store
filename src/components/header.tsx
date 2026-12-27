@@ -90,7 +90,7 @@ export function Header() {
           <Link href="/" className="font-display text-3xl uppercase tracking-wider text-bone" aria-label={`${brand} home`}>
             {settings.store.logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={settings.store.logo} alt={brand} className="h-9 w-auto max-w-40 object-contain" />
+              <img src={settings.store.logo} alt={brand} className="h-[3.75rem] w-auto max-w-40 object-contain" />
             ) : (
               brand
             )}
@@ -122,7 +122,12 @@ export function Header() {
           inert={!menuOpen}
         >
           <div className="flex h-16 items-center justify-between border-b border-line px-4">
-            <span className="font-display text-2xl uppercase tracking-wider">{brand}</span>
+            {settings.store.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={settings.store.logo} alt={brand} className="h-[3.75rem] w-auto max-w-40 object-contain" />
+            ) : (
+              <span className="font-display text-2xl uppercase tracking-wider">{brand}</span>
+            )}
             <button onClick={closeMenu} className="grid size-10 place-items-center rounded-full hover:bg-panel" aria-label="Close menu"><CloseIcon /></button>
           </div>
           <div className="flex-1 overflow-y-auto px-4 py-6">

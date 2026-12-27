@@ -1,3 +1,4 @@
+import { LOGO_URL } from "@/lib/logo";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
@@ -31,7 +32,13 @@ async function Invoice({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <header className="flex items-start justify-between gap-6 border-b border-neutral-200 pb-6">
         <div>
-          <p className="text-2xl font-bold uppercase tracking-[0.2em]">{s.store.name}</p>
+          {s.store.logo === LOGO_URL ? (
+            // Uploaded logos are often white, which would vanish on paper, so only the built-in one prints.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={LOGO_URL} alt={s.store.name} className="h-24 w-auto" />
+          ) : (
+            <p className="text-2xl font-bold uppercase tracking-[0.2em]">{s.store.name}</p>
+          )}
           <p className="mt-1 whitespace-pre-line text-xs text-neutral-500">{s.contact.address}</p>
           <p className="text-xs text-neutral-500">{[s.contact.email, s.contact.phone].filter(Boolean).join(" · ")}</p>
         </div>

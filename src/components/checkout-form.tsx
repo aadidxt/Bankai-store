@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { confirmPaymentAction, placeOrderAction, quoteAction, type PlaceOrderResult } from "@/app/(shop)/actions";
 import { computeTotals, formatINR, type Totals } from "@/lib/pricing";
-import { INDIAN_STATES, validateAddress, type Address } from "@/lib/india";
+import { INDIAN_STATES, stateForPincode, validateAddress, type Address } from "@/lib/india";
 import type { PaymentMethod } from "@/lib/types";
 import { cart, useStore } from "@/lib/store";
 import { ProductThumb } from "./product-media";
@@ -40,6 +40,14 @@ function loadRazorpay() {
   return razorpayScript;
 }
 
+/**
+ * The server cancels unpaid orders after 35 minutes (release-unpaid.ts). A retry may
+ * reuse an order for 15 minutes and the window stays open for 15, so a payment
+ * always finishes before its order is released.
+ */
+const REUSE_ORDER_MS = 15 * 60_000;
+const PAYMENT_WINDOW_SECONDS = 15 * 60;
+
 type Placed = Extract<PlaceOrderResult, { ok: true }>;
 type PayOutcome = "paid" | "dismissed" | "unverified";
 
@@ -66,11 +74,14 @@ function payWithRazorpay({ order, razorpay: rzp }: Placed, method: PaymentMethod
           resolve("paid");
         }
       },
+      timeout: PAYMENT_WINDOW_SECONDS,
       modal: { ondismiss: () => resolve("dismissed"), confirm_close: true },
     });
     checkout.open();
   });
 }
+
+const SAVED = "store:address";
 
 function Field({ label, name, error, className = "", ...props }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; name: keyof Address; error?: string }) {
   return (
@@ -107,7 +118,33 @@ export function CheckoutForm() {
   const [submitting, setSubmitting] = useState(false);
   const [awaitingPayment, setAwaitingPayment] = useState(false);
   // An order whose online payment wasn't finished: paying again reuses it instead of creating another.
-  const [unpaid, setUnpaid] = useState<{ key: string; placed: Placed } | null>(null);
+  const [unpaid, setUnpaid] = useState<{ key: string; placed: Placed; at: number } | null>(null);
+
+  const form = useRef<HTMLFormElement>(null);
+  const hasItems = ready && lines.length > 0;
+
+  // Refill details saved on this device by an earlier order (only if the shopper ticked the box).
+  useEffect(() => {
+    if (!hasItems || !form.current) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(SAVED) ?? "null") as Record<string, unknown> | null;
+      if (!saved) return;
+      for (const [name, value] of Object.entries(saved)) {
+        const el = form.current.elements.namedItem(name);
+        if ((el instanceof HTMLInputElement || el instanceof HTMLSelectElement) && el.type !== "radio" && !el.value && typeof value === "string") el.value = value;
+      }
+      const remember = form.current.elements.namedItem("remember");
+      if (remember instanceof HTMLInputElement) remember.checked = true;
+    } catch {}
+  }, [hasItems]);
+
+  function saveDetails(data: Address, remember: boolean) {
+    const { name, email, phone, address1, address2, city, state, pincode } = data;
+    try {
+      if (remember) localStorage.setItem(SAVED, JSON.stringify({ name, email, phone, address1, address2, city, state, pincode }));
+      else localStorage.removeItem(SAVED);
+    } catch {}
+  }
 
   // Instant local estimate; the server quote (with coupon) replaces it a moment later.
   const local = computeTotals({ lines, products, commerce, payment });
@@ -140,7 +177,10 @@ export function CheckoutForm() {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.currentTarget)) as unknown as Address;
+    const fd = new FormData(e.currentTarget);
+    const remember = fd.get("remember") === "on";
+    fd.delete("remember");
+    const data = Object.fromEntries(fd) as unknown as Address;
     const v = validateAddress(data);
     setErrors(v);
     setFormError(null);
@@ -152,7 +192,7 @@ export function CheckoutForm() {
     const attemptKey = JSON.stringify([lines, totals.coupon?.code ?? null, payment, data]);
     try {
       let placed: Placed;
-      if (unpaid?.key === attemptKey) {
+      if (unpaid?.key === attemptKey && Date.now() - unpaid.at < REUSE_ORDER_MS) {
         placed = unpaid.placed;
       } else {
         const res = await placeOrderAction({ lines, coupon: totals.coupon?.code ?? null, payment, address: data });
@@ -162,10 +202,10 @@ export function CheckoutForm() {
           return;
         }
         placed = res;
+        if (res.razorpay) setUnpaid({ key: attemptKey, placed: res, at: Date.now() });
       }
 
       if (placed.razorpay) {
-        setUnpaid({ key: attemptKey, placed });
         try {
           await loadRazorpay();
         } catch {
@@ -186,6 +226,7 @@ export function CheckoutForm() {
         setUnpaid(null);
       }
 
+      saveDetails(data, remember);
       sessionStorage.setItem("last-order", JSON.stringify(placed.order));
       cart.clear();
       router.push("/order-confirmed");
@@ -198,7 +239,7 @@ export function CheckoutForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-10 lg:grid-cols-[1fr_420px] lg:gap-14">
+    <form ref={form} onSubmit={onSubmit} noValidate className="grid gap-10 lg:grid-cols-[1fr_420px] lg:gap-14">
       <div className="space-y-10">
         <section>
           <h2 className="mb-4 font-display text-2xl uppercase">1. Contact</h2>
@@ -215,7 +256,11 @@ export function CheckoutForm() {
             <Field className="sm:col-span-2" label="Full name" name="name" autoComplete="name" error={errors.name} />
             <Field className="sm:col-span-2" label="House no., building, street" name="address1" autoComplete="address-line1" error={errors.address1} />
             <Field className="sm:col-span-2" label="Area, landmark (optional)" name="address2" autoComplete="address-line2" />
-            <Field label="Pincode" name="pincode" inputMode="numeric" autoComplete="postal-code" maxLength={6} error={errors.pincode} />
+            <Field label="Pincode" name="pincode" inputMode="numeric" autoComplete="postal-code" maxLength={6} error={errors.pincode} onChange={(e) => {
+              const state = stateForPincode(e.target.value);
+              const el = form.current?.elements.namedItem("state");
+              if (state && el instanceof HTMLSelectElement) el.value = state;
+            }} />
             <Field label="City" name="city" autoComplete="address-level2" error={errors.city} />
             <label className="block sm:col-span-2">
               <span className="mb-1.5 block text-xs font-medium text-muted">State</span>
@@ -226,6 +271,9 @@ export function CheckoutForm() {
               {errors.state && <span className="mt-1 block text-xs text-ember">{errors.state}</span>}
             </label>
           </div>
+          <label className="mt-4 flex cursor-pointer items-center gap-3 text-sm text-muted">
+            <input type="checkbox" name="remember" className="size-4 accent-[var(--color-acid)]" /> Remember my details on this device
+          </label>
         </section>
 
         <section>
@@ -252,7 +300,7 @@ export function CheckoutForm() {
         <div className="rounded-xl border border-line bg-panel p-5">
           <h2 className="mb-4 font-display text-2xl uppercase">Order summary</h2>
           <FreeShippingBar remaining={totals.toFreeShipping} subtotal={totals.subtotal} threshold={commerce.freeShippingThreshold} />
-          <ul className="my-5 max-h-72 space-y-4 overflow-y-auto">
+          <ul className="-mx-2 my-3 max-h-72 space-y-4 overflow-y-auto px-2 py-2">
             {local.resolved.map((l) => (
               <li key={l.id} className="flex items-center gap-3">
                 <div className="relative w-14 shrink-0">

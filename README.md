@@ -1,4 +1,4 @@
-# BANKAI — streetwear store + admin
+# Triple OG — streetwear store + admin
 
 A fast, mobile-first online store built with **Next.js 16** (App Router, Cache Components) and **Tailwind CSS v4**. It comes with its own **admin panel**, where you manage the store's content and photos, products, inventory, orders and settings. No coding is needed for day-to-day work.
 
@@ -32,7 +32,9 @@ Before you put the site online, set `ADMIN_SETUP_KEY` (see below). Otherwise, wh
 | **Collections** | Categories and drops: name, URL, description, cover image, order, show or hide |
 | **Coupons** | Percent or ₹ off, minimum order, usage limit, end date, *public* coupons shown on product pages |
 | **Customers** | Everyone who ordered, with order count and total spent, CSV export |
-| **Site content** | Homepage hero (text, buttons, image, featured products), highlights, every section on or off with its titles, brand statement, "why shop with us" boxes; announcement bar and menu links; newsletter popup; product-page texts; size guide tables |
+| **Reviews** | Approve, hide, reply to or delete customer reviews. Only someone with a *Delivered* order can write one, and nothing shows until you approve it |
+| **Restock requests** | Shoppers who asked for an email when a sold-out size is back. Copy the addresses, send your message, then mark them as notified (emails are not sent automatically) |
+| **Site content** | Next-drop countdown (date and time in IST); homepage hero (text, buttons, image, featured products), highlights, every section on or off with its titles, brand statement, "why shop with us" boxes; announcement bar and menu links; newsletter popup; product-page texts; size guide tables |
 | **Pages** | About, shipping, returns, terms, privacy and any new page, with simple formatting; choose which are linked in the footer |
 | **Media** | All uploaded images, with where each one is used |
 | **Subscribers** | Newsletter sign-ups from the popup and footer, CSV export |
@@ -61,7 +63,7 @@ The folder is created and filled with sample products on first start. Set `DATA_
 
 | Variable | Why |
 |---|---|
-| `NEXT_PUBLIC_SITE_URL` | Your domain, e.g. `https://bankai.in`. It is used in the sitemap and in links shared on social media |
+| `NEXT_PUBLIC_SITE_URL` | Your domain, e.g. `https://yourstore.in`. It is used in the sitemap and in links shared on social media |
 | `ADMIN_SETUP_KEY` | A secret the first-run setup form asks for, so only you can create the owner account |
 | `DATA_DIR` | Optional. Where the database and uploads are stored (default `./data`) |
 | `RAZORPAY_KEY_ID` | Razorpay API key ID (`rzp_test_…` for testing, `rzp_live_…` to take real payments). Without it, UPI and card orders are saved as *Awaiting payment* |
@@ -83,7 +85,7 @@ The repo includes a `render.yaml` Blueprint, so Render reads the settings from i
 
 **To keep data for real:** switch the service to a paid plan, then uncomment the `disk:` block and the `DATA_DIR` variable in `render.yaml`. Database and uploads are then stored on the disk.
 
-**Custom domain:** add it in Render, then set `NEXT_PUBLIC_SITE_URL` (e.g. `https://bankai.in`). Until you do, the site uses its `onrender.com` address in the sitemap and in share links.
+**Custom domain:** add it in Render, then set `NEXT_PUBLIC_SITE_URL` (e.g. `https://yourstore.in`). Until you do, the site uses its `onrender.com` address in the sitemap and in share links.
 
 ### Other hosts
 
@@ -102,7 +104,7 @@ Serverless hosts with no disk (for example plain Vercel) won't keep orders or up
    - Under *Account & Settings → Webhooks*, add `https://<your-domain>/api/razorpay/webhook` with the events `payment.captured`, `order.paid` and `payment.failed`. Pick a secret and set it as `RAZORPAY_WEBHOOK_SECRET`.
    - Keep *Payment capture* on automatic (the default), so payments settle without manual capture.
    - Test with `rzp_test_` keys first, then switch to live keys once Razorpay activates your account. *Settings → Shipping & payments* shows which mode is on.
-   - Stock is reserved when the order is created. An order whose payment was never finished stays *Awaiting payment* (the *Unpaid* filter in Orders). Cancel it with restock to release the stock.
+   - Stock is reserved when the order is created. If the payment is never finished, the order is cancelled after about 35 minutes and its stock goes back on sale. The store checks with Razorpay first, so a paid order is never cancelled this way. This only runs while Razorpay keys are set.
 2. **Shipping.** You can paste courier tracking numbers into each order today. To automate it, connect Shiprocket for pincode checks (`buy-box.tsx`) and label creation.
 3. **Emails and SMS.** Order confirmation messages are not sent yet. Add a provider such as Resend or MSG91 in `placeOrderAction` and `updateOrderStatus` (`src/lib/server/orders.ts`).
 4. **Content.** Replace the sample products, photos, contact details and policy text with your own, from the admin. Have your policies reviewed.

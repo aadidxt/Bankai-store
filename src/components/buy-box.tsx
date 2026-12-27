@@ -9,6 +9,8 @@ import { cart, useStore, wishlist } from "@/lib/store";
 import { Price } from "./price";
 import { SizeTable } from "./size-chart";
 import { CloseIcon, HeartIcon, PinIcon } from "./icons";
+import { NotifyMe } from "./notify-me";
+import { SizeFinder } from "./size-finder";
 
 function deliveryWindow(pincode: string) {
   // TODO: replace with your courier's serviceability API (e.g. Shiprocket).
@@ -33,7 +35,7 @@ function PincodeCheck({ cod }: { cod: boolean }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (!/^[1-9]\d{5}$/.test(pin)) return setResult({ ok: false, text: "Enter a valid 6-digit pincode." });
-          setResult({ ok: true, text: `Delivery by ${deliveryWindow(pin)}${cod ? " · COD available" : ""}` });
+          setResult({ ok: true, text: `Estimated delivery ${deliveryWindow(pin)}${cod ? " · COD available" : ""}` });
         }}
       >
         <input
@@ -75,6 +77,7 @@ export function BuyBox({
   const atcRef = useRef<HTMLDivElement>(null);
   const soldOut = isSoldOut(product);
   const left = size ? product.stock[size] : undefined;
+  const sizeGone = left !== undefined && left <= 0;
 
   // Sticky mobile bar appears once the main button scrolls out of view.
   useEffect(() => {
@@ -124,7 +127,7 @@ export function BuyBox({
               <span className="text-muted">Size:</span> <span className="font-semibold">{size ?? "Select a size"}</span>
             </legend>
             <button type="button" onClick={() => dialog.current?.showModal()} className="text-xs font-semibold uppercase tracking-wider text-bone underline underline-offset-4 hover:text-acid">
-              Size chart
+              Find my size
             </button>
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(64px,1fr))] gap-2">
@@ -132,16 +135,15 @@ export function BuyBox({
               <button
                 key={s}
                 type="button"
-                disabled={n <= 0}
                 aria-pressed={size === s}
                 onClick={() => {
                   setSize(s);
                   setError(false);
                 }}
-                className={`relative h-12 rounded-lg border text-sm font-semibold transition disabled:cursor-not-allowed disabled:text-muted/50 ${
-                  size === s ? "border-acid bg-acid text-ink" : "border-line hover:border-bone"
+                className={`relative h-12 rounded-lg border text-sm font-semibold transition ${
+                  size === s ? (n <= 0 ? "border-bone text-bone" : "border-acid bg-acid text-ink") : `border-line hover:border-bone ${n <= 0 ? "text-muted" : ""}`
                 } ${n <= 0 ? "bg-[linear-gradient(to_top_right,transparent_calc(50%-1px),var(--color-line),transparent_calc(50%+1px))]" : ""}`}
-                aria-label={n <= 0 ? `${s}, sold out` : `Size ${s}`}
+                aria-label={n <= 0 ? `${s}, sold out. Get an email when it is back` : `Size ${s}`}
               >
                 {s}
               </button>
@@ -153,9 +155,11 @@ export function BuyBox({
         </fieldset>
       )}
 
+      {size && sizeGone && <NotifyMe key={size} slug={product.slug} size={size} oneSize={oneSize} />}
+
       <div ref={atcRef} className="flex gap-2">
-        {soldOut ? (
-          <button disabled className="btn-secondary flex-1">Sold out</button>
+        {soldOut || sizeGone ? (
+          <button disabled className="btn-secondary flex-1">{soldOut && !size ? "Sold out: pick a size to get an email" : "Sold out"}</button>
         ) : (
           <>
             <button onClick={() => add()} className="btn-secondary flex-1">{added ? "Added ✓" : "Add to cart"}</button>
@@ -194,15 +198,25 @@ export function BuyBox({
       >
         <div className="p-6">
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="font-display text-3xl uppercase">Size chart</h2>
+            <h2 className="font-display text-3xl uppercase">Size &amp; fit</h2>
             <button onClick={() => dialog.current?.close()} className="grid size-9 place-items-center rounded-full hover:bg-panel" aria-label="Close size chart"><CloseIcon /></button>
           </div>
+          <SizeFinder
+            table={sizeTable.table}
+            onPick={(s) => {
+              // The size table and the product's sizes are edited separately, so match loosely.
+              const match = sizes.find(([name]) => name.toLowerCase() === s.toLowerCase());
+              if (match) setSize(match[0]);
+              setError(false);
+              dialog.current?.close();
+            }}
+          />
           <SizeTable label={sizeTable.label} table={sizeTable.table} />
         </div>
       </dialog>
 
       {/* Sticky mobile add-to-cart */}
-      {!soldOut && (
+      {!soldOut && !sizeGone && (
         <div className={`fixed inset-x-0 bottom-0 z-30 border-t border-line bg-ink/95 p-3 backdrop-blur transition-transform duration-300 lg:hidden ${showBar ? "translate-y-0" : "translate-y-full"}`} inert={!showBar}>
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">

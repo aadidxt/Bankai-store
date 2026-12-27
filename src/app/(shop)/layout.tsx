@@ -1,6 +1,7 @@
 import { SITE_URL } from "@/lib/site-url";
 import type { Metadata } from "next";
 import { getStorefront } from "@/lib/data";
+import { LOGO_URL } from "@/lib/logo";
 import type { Settings } from "@/lib/types";
 import { AnnouncementBar } from "@/components/announcement-bar";
 import { Header } from "@/components/header";
@@ -16,9 +17,9 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_URL),
     title: { default: `${store.name} — ${store.tagline}`, template: `%s · ${store.name}` },
     description: store.description,
-    openGraph: { siteName: store.name, type: "website", locale: "en_IN", images: store.logo ? [store.logo] : undefined },
+    openGraph: { siteName: store.name, type: "website", locale: "en_IN" },
     twitter: { card: "summary_large_image" },
-    icons: store.logo ? { icon: store.logo } : undefined,
+    icons: store.logo && store.logo !== LOGO_URL ? { icon: store.logo } : undefined, // the built-in logo has its own icon.svg
   };
 }
 
@@ -40,6 +41,7 @@ export default async function ShopLayout({ children }: LayoutProps<"/">) {
     categories: sf.categories,
     drops: sf.drops,
     publicCoupons: sf.publicCoupons,
+    ratings: sf.ratings,
     settings: { store: settings.store, commerce: settings.commerce, popup: settings.popup, contact: settings.contact, navigation: settings.navigation },
   };
 
@@ -52,7 +54,7 @@ export default async function ShopLayout({ children }: LayoutProps<"/">) {
         </a>
         <AnnouncementBar items={settings.announcements} />
         <Header />
-        <main id="main" className="flex-1">{children}</main>
+        <main id="main" className="flex-1 overflow-x-clip">{children}</main>
         <Footer sf={sf} />
         <CartDrawer />
         <NewsletterPopup />

@@ -78,6 +78,22 @@ export type CartLine = { id: string; slug: string; size: string; qty: number };
 
 // ── Settings (everything editable from Admin → Content / Settings) ──
 
+export type Review = {
+  id: number;
+  productSlug: string;
+  name: string;
+  rating: number;
+  title: string;
+  body: string;
+  size: string;
+  fit: ReviewFit | "";
+  reply: string;
+  createdAt: string;
+};
+export type ReviewFit = "small" | "true" | "large";
+export type ReviewStatus = "pending" | "approved" | "hidden";
+export type RatingSummary = { average: number; count: number };
+
 export type NavLink = { label: string; href: string; highlight: boolean };
 export type Usp = { icon: "truck" | "swap" | "cash" | "shirt"; title: string; text: string };
 
@@ -120,6 +136,8 @@ export type Settings = {
       backgroundText: string;
     };
     stats: { label: string; value: string }[];
+    /** Countdown to the next release. Hidden when the date is empty or has passed. */
+    nextDrop: { enabled: boolean; title: string; text: string; date: string };
     show: { categories: boolean; latest: boolean; drops: boolean; bestsellers: boolean; statement: boolean; usps: boolean };
     latest: { eyebrow: string; title: string; collection: string; count: number };
     drops: { eyebrow: string; title: string };
@@ -140,4 +158,6 @@ export type Storefront = {
   drops: Drop[];
   footerPages: { slug: string; title: string }[];
   publicCoupons: Pick<Coupon, "code" | "label">[];
+  /** product slug -> average of approved reviews */
+  ratings: Record<string, RatingSummary>;
 };

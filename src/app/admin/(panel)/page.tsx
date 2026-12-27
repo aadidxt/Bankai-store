@@ -3,6 +3,8 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/server/auth";
 import { dashboardStats, listOrders, STATUS_LABEL, PAYMENT_LABEL } from "@/lib/server/orders";
 import { inventorySummary, listInventory } from "@/lib/server/catalog";
+import { reviewCounts } from "@/lib/server/reviews";
+import { listStockAlerts } from "@/lib/server/stock-alerts";
 import { getSettings } from "@/lib/server/content";
 import { formatINR } from "@/lib/pricing";
 import { Badge, Card, ORDER_TONE, PAYMENT_TONE, PageHeader, Stat, Table, btn, fmtDateTime } from "../_ui/ui";
@@ -18,6 +20,8 @@ export default async function Dashboard() {
   const { orders } = listOrders({ perPage: 8 });
   const lowStock = [...listInventory({ filter: "out" }), ...listInventory({ filter: "low" })].slice(0, 8);
   const brand = getSettings().store.name;
+  const pendingReviews = reviewCounts().pending;
+  const restocked = listStockAlerts().filter((a) => a.stock > 0).reduce((n, a) => n + a.emails.length, 0);
   const change = s.revenuePrev30 > 0 ? Math.round(((s.revenue30 - s.revenuePrev30) / s.revenuePrev30) * 100) : null;
 
   return (
@@ -32,6 +36,13 @@ export default async function Dashboard() {
           </>
         }
       />
+
+      {(pendingReviews > 0 || restocked > 0) && (
+        <div className="mb-4 flex flex-wrap gap-2 text-sm">
+          {pendingReviews > 0 && <Link href="/admin/reviews" className={btn}>{pendingReviews} {pendingReviews === 1 ? "review" : "reviews"} to approve →</Link>}
+          {restocked > 0 && <Link href="/admin/restock" className={btn}>{restocked} {restocked === 1 ? "shopper" : "shoppers"} waiting for a size that is back →</Link>}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat

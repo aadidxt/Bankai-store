@@ -63,3 +63,16 @@ export function verifyWebhookSignature(rawBody: string, signature: string | null
 }
 
 export const webhookConfigured = () => !!env().webhookSecret;
+
+/** Asks Razorpay whether an order was paid. Returns the payment id, or null if it wasn't. Throws if Razorpay can't be reached. */
+export async function findRazorpayPayment(orderId: string): Promise<string | null> {
+  const { keyId, keySecret } = env();
+  const res = await fetch(`https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}/payments`, {
+    headers: { Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`Razorpay payment lookup failed (${res.status})`);
+  const data = (await res.json()) as { items?: { id: string; status: string }[] };
+  return data.items?.find((p) => p.status === "captured" || p.status === "authorized")?.id ?? null;
+}

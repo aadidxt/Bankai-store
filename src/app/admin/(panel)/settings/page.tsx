@@ -78,7 +78,7 @@ async function SettingsPageContent({ searchParams }: Pick<PageProps<"/admin/sett
               </div>
               <div>
                 <p className="mb-1.5 text-sm font-medium text-neutral-800">Logo (optional)</p>
-                <ImageField name="logo" defaultValue={s.store.logo} aspect="aspect-[3/1]" />
+                <ImageField name="logo" defaultValue={s.store.logo} aspect="aspect-[3/1]" contain />
                 <p className="mt-2 text-xs text-neutral-500">Without a logo, the store name is shown. Use a light logo on a transparent background (PNG or WebP).</p>
               </div>
             </div>

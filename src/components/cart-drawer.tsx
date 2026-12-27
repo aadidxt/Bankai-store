@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { isSoldOut } from "@/lib/catalog";
 import { computeTotals, formatINR } from "@/lib/pricing";
 import { cart, useStore } from "@/lib/store";
 import { useOverlay } from "@/lib/use-overlay";
@@ -35,6 +36,10 @@ export function CartDrawer() {
   const brand = settings.store.name;
   const totals = computeTotals({ lines, products, commerce: settings.commerce });
   const favourites = products.filter((p) => p.tags.includes("bestseller")).slice(0, 3);
+  // Suggest one more: a one-size piece (no size to choose), from the same drop if possible.
+  const inCart = new Set(totals.resolved.map((l) => l.product.slug));
+  const cartDrops = new Set(totals.resolved.map((l) => l.product.drop));
+  const extra = products.filter((p) => !inCart.has(p.slug) && Object.keys(p.stock).length === 1 && !isSoldOut(p)).sort((a, b) => Number(cartDrops.has(b.drop)) - Number(cartDrops.has(a.drop)))[0];
   const closeBtn = useRef<HTMLButtonElement>(null);
   useOverlay(open, cart.close);
 
@@ -110,6 +115,16 @@ export function CartDrawer() {
                 );
               })}
             </ul>
+            {extra && (
+              <div className="flex items-center gap-3 border-t border-line px-5 py-3">
+                <div className="w-11 shrink-0"><ProductThumb product={extra} brand={brand} /></div>
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="truncate font-medium">{extra.name}</p>
+                  <p className="text-xs text-muted">Finish the fit · {formatINR(extra.price)}</p>
+                </div>
+                <button onClick={() => cart.add(extra.slug, Object.keys(extra.stock)[0])} className="rounded-full border border-bone/40 px-4 py-2 text-xs font-bold uppercase tracking-wider transition hover:bg-bone hover:text-ink">Add</button>
+              </div>
+            )}
             <div className="space-y-3 border-t border-line bg-panel px-5 py-5">
               <div className="flex justify-between text-sm">
                 <span className="text-muted">Subtotal</span>
