@@ -47,7 +47,7 @@ function PincodeCheck({ cod }: { cod: boolean }) {
         />
         <button className="btn-secondary px-5 py-2.5">Check</button>
       </form>
-      {result && <p className={`mt-2 text-xs ${result.ok ? "text-acid" : "text-ember"}`} aria-live="polite">{result.text}</p>}
+      {result && <p className={`mt-2 text-xs ${result.ok ? "text-bone" : "text-ember"}`} aria-live="polite">{result.text}</p>}
     </div>
   );
 }

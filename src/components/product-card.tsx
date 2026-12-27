@@ -29,7 +29,7 @@ export function ProductCard({ product, brand, dropName, eager = false }: { produ
           ) : product.tags.includes("bestseller") ? (
             <span className="rounded-sm bg-bone px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-ink">Bestseller</span>
           ) : null}
-          {lowStock && <span className="rounded-sm bg-ember px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white">Few left</span>}
+          {lowStock && <span className="rounded-sm bg-ember px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-ink">Few left</span>}
         </div>
 
         <WishlistButton slug={product.slug} name={product.name} className="absolute right-2 top-2" />

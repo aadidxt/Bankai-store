@@ -179,7 +179,7 @@ export function CheckoutForm() {
             <button type="button" onClick={() => setCoupon(couponInput.trim() || null)} className="btn-secondary px-5 py-2.5">Apply</button>
           </div>
           {coupon && !quoting && (
-            <p className={`mt-2 text-xs ${totals.couponError ? "text-ember" : "text-acid"}`} aria-live="polite">
+            <p className={`mt-2 text-xs ${totals.couponError ? "text-ember" : "text-bone"}`} aria-live="polite">
               {totals.couponError ?? `${totals.coupon?.code} applied — ${totals.coupon?.label}`}
               <button type="button" onClick={() => { setCoupon(null); setCouponInput(""); }} className="ml-2 text-muted underline">Remove</button>
             </p>

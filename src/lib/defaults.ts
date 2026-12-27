@@ -36,8 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
     payments: { upi: true, card: true, cod: true },
   },
   theme: {
-    accent: "#d4ff3a",
-    ember: "#ff4d2e",
+    accent: "#ff2d2d",
+    ember: "#ffb02e",
     ink: "#0b0b0c",
     panel: "#151517",
     line: "#29292d",
