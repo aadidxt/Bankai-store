@@ -125,6 +125,15 @@ function HomeForm({ s }: { s: S }) {
         </div>
       </Card>
 
+      <Card title="Next drop countdown" description="A live countdown with an email sign-up, shown under the hero. It disappears by itself once the time passes.">
+        <Check name="next_enabled" label="Show the countdown" checked={h.nextDrop.enabled} />
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <Field label="Drop name"><input name="next_title" defaultValue={h.nextDrop.title} className={inputCls} /></Field>
+          <Field label="Goes live (Indian time)"><input name="next_date" type="datetime-local" defaultValue={h.nextDrop.date} className={inputCls} /></Field>
+          <Field label="Text"><input name="next_text" defaultValue={h.nextDrop.text} className={inputCls} /></Field>
+        </div>
+      </Card>
+
       <Card title="Sections" description="Turn homepage sections on or off and change their titles.">
         <div className="space-y-6">
           <Check name="show_categories" label="Category row" checked={h.show.categories} />

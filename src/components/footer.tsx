@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LOGO_FULL_URL, LOGO_URL } from "@/lib/logo";
 import type { Storefront } from "@/lib/types";
 import { NewsletterForm } from "./newsletter";
 
@@ -15,10 +16,13 @@ export function Footer({ sf }: { sf: Storefront }) {
   return (
     <footer className="mt-24 border-t border-line bg-ink">
       <div className="mx-auto max-w-7xl px-4 py-14 md:px-6">
-        <div className="grid gap-12 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
-            <p className="font-display text-5xl uppercase">{store.name}</p>
-            <p className="mt-3 max-w-sm text-sm text-muted">{store.description}</p>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
+          <div className="col-span-2 lg:col-span-1">
+            {store.logo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={store.logo === LOGO_URL ? LOGO_FULL_URL : store.logo} alt={store.name} loading="lazy" className={`mb-7 w-auto max-w-full object-contain object-left ${store.logo === LOGO_URL ? "h-80" : "h-32"}`} />
+            )}
+            <p className="max-w-sm text-sm text-muted">{store.description}</p>
             <div className="mt-6 max-w-sm">
               <p className="mb-3 text-xs font-semibold uppercase tracking-widest">Subscribe for drops & offers</p>
               <NewsletterForm compact />
@@ -72,6 +76,12 @@ export function Footer({ sf }: { sf: Storefront }) {
           </p>
         </div>
       </div>
+      {/* Without a logo, the name fills the width instead. */}
+      {!store.logo && <svg viewBox="0 0 1000 215" className="block w-full text-panel" aria-hidden>
+        <text x="500" y="212" textAnchor="middle" textLength="970" lengthAdjust="spacingAndGlyphs" fill="currentColor" fontSize="245" style={{ fontFamily: "var(--font-anton), Impact, sans-serif" }}>
+          {store.name.toUpperCase()}
+        </text>
+      </svg>}
     </footer>
   );
 }

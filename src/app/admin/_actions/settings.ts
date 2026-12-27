@@ -1,5 +1,6 @@
 "use server";
 
+import { LOGO_URL } from "@/lib/logo";
 import { saveSettings } from "@/lib/server/content";
 import { checkPassword, countUsers, createUser, deleteUser, passwordProblem, setPassword, startSession } from "@/lib/server/auth";
 import { get } from "@/lib/server/db";
@@ -17,12 +18,12 @@ const url = (fd: FormData, key: string) => {
 export async function saveStoreAction(_: ActionResult | null, fd: FormData) {
   return guard(() => {
     const orderPrefix = str(fd, "orderPrefix", { max: 6 }).toUpperCase();
-    if (!/^[A-Z]{1,6}$/.test(orderPrefix)) throw new FormError("Order prefix must be 1–6 letters, e.g. BK.");
+    if (!/^[A-Z]{1,6}$/.test(orderPrefix)) throw new FormError("Order prefix must be 1–6 letters, e.g. TOG.");
     saveSettings("store", {
       name: str(fd, "name", { max: 40, required: "Enter your store name." }),
       tagline: str(fd, "tagline", { max: 80 }),
       description: text(fd, "description", 300),
-      logo: image(fd, "logo"),
+      logo: str(fd, "logo") === LOGO_URL ? LOGO_URL : image(fd, "logo"), // built-in logo, or an upload
       orderPrefix,
       copyrightYear: int(fd, "copyrightYear", { min: 2000, max: 2100, label: "Copyright year" })!,
     });

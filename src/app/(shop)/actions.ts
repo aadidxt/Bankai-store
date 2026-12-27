@@ -1,6 +1,7 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { headers } from "next/headers";
 import { STORE_TAG } from "@/lib/data";
 import { computeTotals, type Totals } from "@/lib/pricing";
 import { validateAddress, type Address } from "@/lib/india";
@@ -8,7 +9,10 @@ import { storefrontCatalog, UserError } from "@/lib/server/catalog";
 import { addSubscriber, findUsableCoupon, getSettings } from "@/lib/server/content";
 import { attachRazorpayOrder, findOrderForTracking, markRazorpayPaid, placeOrder, updateOrderStatus } from "@/lib/server/orders";
 import { createRazorpayOrder, razorpayEnabled, verifyPaymentSignature, type RazorpayCheckout } from "@/lib/server/razorpay";
-import type { CartLine, PaymentMethod } from "@/lib/types";
+import { rateLimit } from "@/lib/server/rate-limit";
+import { submitReview } from "@/lib/server/reviews";
+import { addStockAlert } from "@/lib/server/stock-alerts";
+import type { CartLine, PaymentMethod, ReviewFit } from "@/lib/types";
 
 function cleanLines(lines: unknown): CartLine[] {
   if (!Array.isArray(lines)) return [];
@@ -19,6 +23,18 @@ function cleanLines(lines: unknown): CartLine[] {
 }
 
 const cleanPayment = (p: unknown): PaymentMethod => (p === "cod" || p === "card" ? p : "upi");
+
+const TOO_MANY = "Too many tries. Please wait a few minutes and try again.";
+const PHONE = /^[6-9]\d{9}$/;
+const EMAIL = /^\S+@\S+\.\S+$/;
+
+/** True when this visitor may continue. `subject` limits guessing against one order, whatever the visitor's address. */
+async function allowed(action: string, perVisitor: number, subject?: string) {
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  const ok = rateLimit(`${action}:ip:${ip}`, perVisitor, 15 * 60_000);
+  return ok && (!subject || rateLimit(`${action}:${subject.toUpperCase()}`, 10, 15 * 60_000));
+}
 
 /** Server-priced checkout summary (coupons are validated here, never in the browser). */
 export async function quoteAction(lines: CartLine[], couponCode: string | null, payment: PaymentMethod): Promise<Totals> {
@@ -99,7 +115,8 @@ export async function confirmPaymentAction(input: { orderId: string; paymentId: 
 }
 
 export async function trackOrderAction(number: string, phone: string) {
-  if (!/^[6-9]\d{9}$/.test(phone ?? "") || !number?.trim()) return { ok: false as const, error: "Enter your order number and 10-digit mobile number." };
+  if (!PHONE.test(phone ?? "") || !number?.trim()) return { ok: false as const, error: "Enter your order number and 10-digit mobile number." };
+  if (!(await allowed("track", 30, number.trim().slice(0, 40)))) return { ok: false as const, error: TOO_MANY };
   const o = findOrderForTracking(number.slice(0, 40), phone);
   if (!o) return { ok: false as const, error: "We couldn't find an order with those details. Check the order number and phone." };
   return { ok: true as const, order: o };
@@ -107,7 +124,42 @@ export async function trackOrderAction(number: string, phone: string) {
 
 export async function subscribeAction(email: string, source: string) {
   const e = String(email ?? "").trim().slice(0, 200);
-  if (!/^\S+@\S+\.\S+$/.test(e)) return { ok: false as const };
+  if (!EMAIL.test(e) || !(await allowed("subscribe", 10))) return { ok: false as const };
   addSubscriber(e, source === "popup" ? "popup" : "footer");
   return { ok: true as const };
+}
+
+export async function stockAlertAction(slug: string, size: string, email: string) {
+  const e = String(email ?? "").trim().slice(0, 200);
+  if (!EMAIL.test(e)) return { ok: false as const, error: "Enter a valid email." };
+  if (!(await allowed("alert", 20))) return { ok: false as const, error: TOO_MANY };
+  try {
+    addStockAlert(String(slug).slice(0, 100), String(size).slice(0, 30), e);
+    return { ok: true as const };
+  } catch (err) {
+    if (err instanceof UserError) return { ok: false as const, error: err.message };
+    console.error(err);
+    return { ok: false as const, error: "Something went wrong. Please try again." };
+  }
+}
+
+export async function submitReviewAction(input: { slug: string; order: string; phone: string; rating: number; title: string; body: string; fit: string }) {
+  const s = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+  const order = s(input?.order, 40);
+  const phone = s(input?.phone, 10);
+  const rating = Number(input?.rating);
+  const body = s(input?.body, 1500);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false as const, error: "Pick a star rating." };
+  if (body.length < 10) return { ok: false as const, error: "Tell us a little more (at least 10 characters)." };
+  if (!order || !PHONE.test(phone)) return { ok: false as const, error: "Enter your order number and the 10-digit mobile number you used." };
+  if (!(await allowed("review", 15, order))) return { ok: false as const, error: TOO_MANY };
+  const fit = (["small", "true", "large"] as const).find((f) => f === input.fit) ?? "";
+  try {
+    submitReview({ slug: s(input.slug, 100), orderNumber: order, phone, rating, title: s(input.title, 80), body, fit: fit as ReviewFit | "" });
+    return { ok: true as const };
+  } catch (err) {
+    if (err instanceof UserError) return { ok: false as const, error: err.message };
+    console.error(err);
+    return { ok: false as const, error: "Something went wrong. Please try again." };
+  }
 }

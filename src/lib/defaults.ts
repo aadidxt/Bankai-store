@@ -1,3 +1,4 @@
+import { LOGO_NAME, LOGO_URL } from "./logo";
 import type { Settings } from "./types";
 
 // Default content for a brand-new store. Everything here can be changed
@@ -5,12 +6,12 @@ import type { Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = {
   store: {
-    name: "BANKAI",
+    name: LOGO_NAME,
     tagline: "Streetwear for main characters",
     description:
       "Heavyweight, anime-inspired streetwear made in India. Limited drops every month — hoodies, oversized tees, jackets, cargos and caps.",
-    logo: null,
-    orderPrefix: "BK",
+    logo: LOGO_URL,
+    orderPrefix: "TOG",
     copyrightYear: 2026,
   },
   contact: {
@@ -66,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
       { label: "Made in", value: "India" },
       { label: "Ships in", value: "24 hours" },
     ],
+    nextDrop: { enabled: false, title: "Next drop", text: "Members get early access. Join the list so you don't miss it.", date: "" },
     show: { categories: true, latest: true, drops: true, bestsellers: true, statement: true, usps: true },
     latest: { eyebrow: "Just landed", title: "Latest drop", collection: "new-arrivals", count: 4 },
     drops: { eyebrow: "A new chapter every month", title: "The drops" },

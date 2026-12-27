@@ -38,13 +38,13 @@ export function ProductMedia({
       />
     );
   }
-  return <ProductArt product={product} brand={brand} view={view} className={`h-full w-full p-[8%] ${className}`} />;
+  return <ProductArt product={product} brand={brand} view={view} className={`h-full w-full ${view === "detail" ? "" : "p-[8%]"} ${className}`} />;
 }
 
 /** Small square thumbnail used in cart, checkout, search and admin. */
 export function ProductThumb({ product, brand, className = "" }: { product: MediaProduct; brand: string; className?: string }) {
   return (
-    <div className={`relative aspect-[4/5] overflow-hidden rounded bg-tile ${className}`}>
+    <div className={`relative aspect-[4/5] studio overflow-hidden rounded bg-tile ${className}`}>
       {product.images[0] ? (
         <Image src={product.images[0]} alt={product.name} fill sizes="120px" className="object-cover" />
       ) : (

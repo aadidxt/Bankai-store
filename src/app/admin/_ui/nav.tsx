@@ -17,6 +17,8 @@ export const NAV = [
   { href: "/admin/collections", label: "Collections", icon: I("M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z") },
   { href: "/admin/coupons", label: "Coupons", icon: I("M3 9V6a1 1 0 011-1h16a1 1 0 011 1v3a3 3 0 000 6v3a1 1 0 01-1 1H4a1 1 0 01-1-1v-3a3 3 0 000-6zM10 5v14") },
   { href: "/admin/customers", label: "Customers", icon: I("M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3 3 0 100-6 3 3 0 000 6zM22 19v-1a4 4 0 00-3-3.9M16 4.1a3 3 0 010 5.8") },
+  { href: "/admin/reviews", label: "Reviews", icon: I("M12 3l2.7 5.6 6.1.8-4.500 4.200 1.100 6.100L12 16.800 6.600 19.700l1.100-6.100L3.200 9.400l6.100-.8z") },
+  { href: "/admin/restock", label: "Restock requests", icon: I("M6 9a6 6 0 0112 0c0 6 2.500 7 2.500 7h-17S6 15 6 9zM10 20a2.200 2.200 0 004 0") },
   { divider: "Website" },
   { href: "/admin/content", label: "Site content", icon: I("M4 5h16M4 5v14h16V5M4 10h16M9 10v9") },
   { href: "/admin/pages", label: "Pages", icon: I("M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5zM14 3v5h5M9 13h6M9 17h6") },

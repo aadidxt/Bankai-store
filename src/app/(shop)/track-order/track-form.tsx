@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { trackOrderAction } from "../actions";
 import { formatINR } from "@/lib/pricing";
+import { useShop } from "@/components/store-provider";
 
 const STEPS = [
   { key: "pending", label: "Order placed" },
@@ -15,6 +16,7 @@ const STEPS = [
 type Result = Extract<Awaited<ReturnType<typeof trackOrderAction>>, { ok: true }>["order"];
 
 export function TrackForm() {
+  const { settings } = useShop();
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -40,7 +42,7 @@ export function TrackForm() {
           }
         }}
       >
-        <input name="order" placeholder="Order number, e.g. KR1001" className="input uppercase" aria-label="Order number" required />
+        <input name="order" placeholder={`Order number, e.g. ${settings.store.orderPrefix}1001`} className="input uppercase" aria-label="Order number" required />
         <input name="phone" placeholder="Mobile number used at checkout" inputMode="numeric" maxLength={10} className="input" aria-label="Mobile number" required />
         {error && <p className="text-sm text-ember" role="alert">{error}</p>}
         <button className="btn-primary w-full" disabled={loading}>{loading ? "Looking up…" : "Track"}</button>

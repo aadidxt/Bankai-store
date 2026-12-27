@@ -10,6 +10,14 @@ const USP_ICONS: Usp["icon"][] = ["truck", "swap", "cash", "shirt"];
 /** Values of repeated fields with the same name, e.g. several `nav_label` inputs. */
 const many = (fd: FormData, key: string, max = 200) => fd.getAll(key).map((v) => String(v).trim().slice(0, max));
 
+/** The date picker has no time zone; the store runs on Indian time. */
+function dropDate(fd: FormData) {
+  const v = str(fd, "next_date", { max: 16 });
+  if (v && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) || Number.isNaN(Date.parse(`${v}:00+05:30`)))) throw new FormError("Pick a valid date and time for the next drop.");
+  if (!v && bool(fd, "next_enabled")) throw new FormError("Pick a date and time for the next drop countdown.");
+  return v;
+}
+
 export async function saveHomeAction(_: ActionResult | null, fd: FormData) {
   return guard(() => {
     const cur = getSettings().home;
@@ -35,6 +43,12 @@ export async function saveHomeAction(_: ActionResult | null, fd: FormData) {
         backgroundText: str(fd, "hero_backgroundText", { max: 60 }),
       },
       stats: statLabels.map((label, i) => ({ label, value: statValues[i] ?? "" })).filter((s) => s.label && s.value).slice(0, 4),
+      nextDrop: {
+        enabled: bool(fd, "next_enabled"),
+        title: str(fd, "next_title", { max: 60 }),
+        text: str(fd, "next_text", { max: 200 }),
+        date: dropDate(fd),
+      },
       show: {
         categories: bool(fd, "show_categories"),
         latest: bool(fd, "show_latest"),

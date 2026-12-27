@@ -5,6 +5,7 @@ import { ProductMedia } from "./product-media";
 import { Price } from "./price";
 import { WishlistButton } from "./wishlist-button";
 import { QuickAdd } from "./quick-add";
+import { CardRating } from "./stars";
 
 export function ProductCard({ product, brand, dropName, eager = false }: { product: Product; brand: string; dropName?: string; eager?: boolean }) {
   const soldOut = isSoldOut(product);
@@ -12,8 +13,8 @@ export function ProductCard({ product, brand, dropName, eager = false }: { produ
   const hasBack = product.images.length !== 1; // a single photo has no "back" view to swap to
 
   return (
-    <article className="group relative">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-md bg-tile">
+    <article className="reveal group relative">
+      <div className="relative aspect-[4/5] studio overflow-hidden rounded-md bg-tile">
         <Link href={`/products/${product.slug}`} className="absolute inset-0" aria-label={product.name}>
           <ProductMedia product={product} brand={brand} eager={eager} className={`absolute inset-0 transition duration-500 group-hover:scale-[1.03] ${hasBack ? "md:group-hover:opacity-0" : ""}`} />
           {hasBack && (
@@ -33,7 +34,7 @@ export function ProductCard({ product, brand, dropName, eager = false }: { produ
         </div>
 
         <WishlistButton slug={product.slug} name={product.name} className="absolute right-2 top-2" />
-        <QuickAdd slug={product.slug} stock={product.stock} />
+        <QuickAdd slug={product.slug} name={product.name} stock={product.stock} />
       </div>
 
       <div className="mt-3 space-y-1">
@@ -43,6 +44,7 @@ export function ProductCard({ product, brand, dropName, eager = false }: { produ
             {product.name}
           </Link>
         </h3>
+        <CardRating slug={product.slug} />
         <Price product={product} />
       </div>
     </article>

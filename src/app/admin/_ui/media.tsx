@@ -105,7 +105,7 @@ function LibraryDialog({ open, onClose, onPick, multiple }: { open: boolean; onC
 }
 
 /** Single image (logo, hero image, collection cover…). Submits its URL as `name`. */
-export function ImageField({ name, defaultValue, aspect = "aspect-[4/3]" }: { name: string; defaultValue: string | null; aspect?: string }) {
+export function ImageField({ name, defaultValue, aspect = "aspect-[4/3]", contain = false }: { name: string; defaultValue: string | null; aspect?: string; contain?: boolean }) {
   const [value, setValue] = useState<string | null>(defaultValue);
   const [lib, setLib] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -123,7 +123,7 @@ export function ImageField({ name, defaultValue, aspect = "aspect-[4/3]" }: { na
         }}
       >
         {value ? (
-          <Image src={value} alt="" fill sizes="320px" className="object-cover" />
+          <Image src={value} alt="" fill sizes="320px" className={contain ? "object-contain p-2" : "object-cover"} />
         ) : (
           <div className="absolute inset-0 grid place-items-center p-4 text-center text-xs text-neutral-500">{busy ? "Uploading…" : "Drop an image here"}</div>
         )}
